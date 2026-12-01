@@ -10,3 +10,4 @@ profiles.yml
 *.pdf
 venv
 launch.json
+out_projects.html

@@ -108,6 +108,7 @@
     {% endif %}
 	</div>
 
+	{% if context['private_projects'] %}
 	<div class="block">
     <h2 class="display-4">Private projects</h2>
 
@@ -129,8 +130,9 @@
         <hr/>
     {% endfor %}
 	</div>
+	{% endif %}
 
-    <div class="block">	
+    <div class="block">
     <h2 class="display-4">Skill cloud</h2>
         <img src="{{ context['skill_cloud_url'] }}" />
         <hr/>

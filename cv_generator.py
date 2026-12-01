@@ -29,25 +29,33 @@ def cloud(doc):
 
 
 def filter_projects_if_needed(projects, params):
-    if params.profile:
-        with open(params.profilefile, encoding='utf8') as f:
-            profile_name = params.profile
-            doc = yaml.load(f, Loader=yaml.FullLoader)
-            if not profile_name in doc:
-                raise Exception("Profile '%s' is not available in a profiles definition file." % profile_name)
-            all_project_names = set(project['name'] for project in projects)
-            if 'active' in doc[profile_name]:
-                active_projects_names = set(doc[profile_name]['active'])
-                filtered = [project for project in projects if project['name'] in active_projects_names]
-            if 'inactive' in doc[profile_name]:
-                inactive_projects_names = set(doc[profile_name]['inactive'])
-                filtered = [project for project in projects if project['name'] not in inactive_projects_names]
-            filtered_names = set(project['name'] for project in filtered)
-            irrelevant_names = all_project_names - filtered_names
-            irrelevant = [project for project in projects if project['name'] in irrelevant_names]
-            return filtered, irrelevant
-    else:
-        return projects
+    # without an explicit profile a missing or empty profiles file means no filtering
+    if not params.profile and not os.path.exists(params.profilefile):
+        return projects, []
+    with open(params.profilefile, encoding='utf8') as f:
+        doc = yaml.load(f, Loader=yaml.FullLoader) or {}
+    if not params.profile and not doc:
+        return projects, []
+    # default to the first profile defined in the file
+    profile_name = params.profile or next(iter(doc))
+    if not profile_name in doc:
+        raise Exception("Profile '%s' is not available in a profiles definition file." % profile_name)
+    all_project_names = set(project['name'] for project in projects)
+    filtered = projects
+    if 'active' in doc[profile_name]:
+        # projects are printed in the order of the active list
+        active_order = {name: position for position, name in enumerate(doc[profile_name]['active'])}
+        filtered = sorted(
+            (project for project in projects if project['name'] in active_order),
+            key=lambda project: active_order[project['name']],
+        )
+    if 'inactive' in doc[profile_name]:
+        inactive_projects_names = set(doc[profile_name]['inactive'])
+        filtered = [project for project in projects if project['name'] not in inactive_projects_names]
+    filtered_names = set(project['name'] for project in filtered)
+    irrelevant_names = all_project_names - filtered_names
+    irrelevant = [project for project in projects if project['name'] in irrelevant_names]
+    return filtered, irrelevant
 
 
 def generate(params):
@@ -57,7 +65,7 @@ def generate(params):
         doc = yaml.load(f, Loader=yaml.FullLoader)
         commercial_original = doc['Projects']['Commercial']
         commercial, commercial_irrelevant = filter_projects_if_needed(commercial_original, params)
-        private_original = doc['Projects']['Private']
+        private_original = doc['Projects'].get('Private') or []
         private, private_irrelevant = filter_projects_if_needed(private_original, params)
         sorted_certs = sorted(doc['Education']['certificates'], key=lambda a:a['completed'], reverse=True)
         # commercial_projects_hidden = len(commercial_original) - len(commercial)
@@ -82,7 +90,7 @@ def generate(params):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument("-p", "--profile", help="profile, which will filter projects according to the application needs")
+    parser.add_argument("-p", "--profile", help="profile, which will filter projects according to the application needs (default: first one in the profiles file)")
     parser.add_argument("-f", "--file", help="YAML path containing your projects", default='life_tasks.yml')
     parser.add_argument("-pf", "--profilefile", help="Profile YAML path with profiles", default='profiles.yml')
     args = parser.parse_args()

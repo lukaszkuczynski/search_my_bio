@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Projects</title>
+    <style>
+        body { font-family: system-ui, sans-serif; margin: 2rem; color: #212529; }
+        .table-wrapper { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #dee2e6; padding: .5rem .75rem; text-align: left; vertical-align: top; }
+        th { background: #f1f3f5; white-space: nowrap; }
+        th button { all: unset; cursor: pointer; display: block; width: 100%; }
+        th button:focus-visible { outline: 2px solid #1c7ed6; }
+        th button::after { content: " \2195"; color: #adb5bd; }
+        th[aria-sort="ascending"] button::after { content: " \2191"; color: inherit; }
+        th[aria-sort="descending"] button::after { content: " \2193"; color: inherit; }
+        tbody tr:nth-child(even) { background: #f8f9fa; }
+        td.date { white-space: nowrap; }
+    </style>
+</head>
+<body>
+
+<h1>Projects</h1>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+        <tr>
+            <th><button type="button">Name</button></th>
+            <th><button type="button">Description</button></th>
+            <th aria-sort="descending"><button type="button">Started</button></th>
+            <th><button type="button">Finished</button></th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for project in projects %}
+        <tr>
+            <td>{{ project['name'] }}</td>
+            <td>{{ project['description'] }}</td>
+            <td class="date">{{ project['started'] }}</td>
+            <td class="date">{{ project['finished'] }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<script>
+    const headers = Array.from(document.querySelectorAll('th'));
+    const body = document.querySelector('tbody');
+
+    headers.forEach((header, column) => {
+        header.querySelector('button').addEventListener('click', () => {
+            const ascending = header.getAttribute('aria-sort') !== 'ascending';
+            headers.forEach(h => h.removeAttribute('aria-sort'));
+            header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+
+            const text = row => row.cells[column].textContent.trim();
+            const rows = Array.from(body.rows).sort((a, b) => {
+                const x = text(a), y = text(b);
+                // empty cells stay at the bottom in both directions
+                if (!x || !y) return !x - !y;
+                return (ascending ? 1 : -1) * x.localeCompare(y);
+            });
+            body.append(...rows);
+        });
+    });
+</script>
+
+</body>
+</html>
