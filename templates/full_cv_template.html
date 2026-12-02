@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <title>search my bio</title>
-    <link rel="stylesheet" type="text/css" href="web/static/bootstrap/css/bootstrap.css"/>
-    <link rel="stylesheet" type="text/css" href="web/static/style.css">
+    <link rel="stylesheet" type="text/css" href="../web/static/bootstrap/css/bootstrap.css"/>
+    <link rel="stylesheet" type="text/css" href="../web/static/style.css">
     <style media="print">
         ::first-letter{
           margin: 0;
@@ -42,6 +42,7 @@
     </p>
 
 
+	{% if context['certificates'] %}
 	<div class="block">
     <h2 class="display-4">Education</h2>
     Certificates:
@@ -64,6 +65,7 @@
         <!--{% endfor %}-->
     <!--</div>-->
 	</div>
+	{% endif %}
 
 	<div class="block">
     <h2 class="display-4">Commercial projects</h2>

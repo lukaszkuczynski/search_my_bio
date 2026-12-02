@@ -6,6 +6,8 @@ import argparse
 
 
 CLOUD_FILE_NAME="cloud.png"
+EXPORTS_DIR="exports"
+DEFAULT_TEMPLATE="templates/full_cv_template.html"
 GITHUB_URL="https://github.com/lukaszkuczynski/search_my_bio"
 
 def jinja_render(tpl_path, context):
@@ -15,7 +17,7 @@ def jinja_render(tpl_path, context):
     ).get_template(filename).render(context=context)
 
 
-def cloud(doc):
+def cloud(doc, path):
     tags = []
     for project in doc['Projects']['Commercial']:
         if 'technologies' in project:
@@ -25,7 +27,7 @@ def cloud(doc):
     #         tags.extend([x for x in doc['Projects']['Private'][project_name]['technologies']])
     wc = WordCloud(background_color="white", max_words=2000, contour_width=3, contour_color='steelblue')
     wc.generate(' '.join(tags))
-    wc.to_file(CLOUD_FILE_NAME)
+    wc.to_file(path)
 
 
 def filter_projects_if_needed(projects, params):
@@ -60,17 +62,22 @@ def filter_projects_if_needed(projects, params):
 
 def generate(params):
     fname = args.file
-    fname_out = "out_cv.html"
+    template_path = params.template
+    # the output is named after the template, e.g. templates/full_cv_template.html -> exports/full_cv_template.html
+    os.makedirs(EXPORTS_DIR, exist_ok=True)
+    fname_out = os.path.join(EXPORTS_DIR, os.path.basename(template_path))
     with open(fname, encoding='utf8') as f:
         doc = yaml.load(f, Loader=yaml.FullLoader)
         commercial_original = doc['Projects']['Commercial']
         commercial, commercial_irrelevant = filter_projects_if_needed(commercial_original, params)
         private_original = doc['Projects'].get('Private') or []
         private, private_irrelevant = filter_projects_if_needed(private_original, params)
-        sorted_certs = sorted(doc['Education']['certificates'], key=lambda a:a['completed'], reverse=True)
+        # a certificate is printed unless it is marked with `active: false`
+        active_certs = [cert for cert in doc['Education'].get('certificates') or [] if cert.get('active', True)]
+        sorted_certs = sorted(active_certs, key=lambda a:a['completed'], reverse=True)
         # commercial_projects_hidden = len(commercial_original) - len(commercial)
         # private_projects_hidden = len(private_original) - len(private)
-        cloud(doc)
+        cloud(doc, os.path.join(EXPORTS_DIR, CLOUD_FILE_NAME))
         context = {
             'commercial_projects' : commercial,
             'private_projects': private,
@@ -81,7 +88,7 @@ def generate(params):
             'commercial_projects_irrelevant': commercial_irrelevant,
             'private_projects_irrelevant': private_irrelevant,
         }
-        out = jinja_render('./full_cv_template.html', context)
+        out = jinja_render(template_path, context)
         with open(fname_out, 'wb') as fout:
             fout.write(out.encode('utf-8'))
 
@@ -93,5 +100,6 @@ if __name__ == '__main__':
     parser.add_argument("-p", "--profile", help="profile, which will filter projects according to the application needs (default: first one in the profiles file)")
     parser.add_argument("-f", "--file", help="YAML path containing your projects", default='life_tasks.yml')
     parser.add_argument("-pf", "--profilefile", help="Profile YAML path with profiles", default='profiles.yml')
+    parser.add_argument("-t", "--template", help="HTML template path; the CV is written to %s/<template file name>" % EXPORTS_DIR, default=DEFAULT_TEMPLATE)
     args = parser.parse_args()
     generate(args)
