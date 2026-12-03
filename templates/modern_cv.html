@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ context['general']['name'] }} – CV</title>
+    <style>
+        @page { size: A4; margin: 11mm 15mm; }
+        :root { --ink: #1f2933; --muted: #5f6b7a; --accent: #1d4e89; --rule: #d5dbe3; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+            font-size: 9.5pt; line-height: 1.33; color: var(--ink);
+            max-width: 800px; margin: 0 auto; padding: 24px 20px;
+        }
+        a { color: var(--accent); text-decoration: none; }
+        h1 { font-size: 26pt; line-height: 1.1; margin: 0; letter-spacing: .5px; }
+        .headline { font-size: 13pt; color: var(--accent); margin: 4px 0 8px; }
+        .contacts { color: var(--muted); font-size: 9pt; display: flex; flex-wrap: wrap; gap: 2px 16px; }
+        .contacts span { white-space: nowrap; }
+        header { padding-bottom: 10px; border-bottom: 2px solid var(--accent); }
+        section { margin-top: 11px; }
+        h2 {
+            font-size: 10.5pt; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent);
+            margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--rule);
+            break-after: avoid;
+        }
+        .summary { margin: 0; }
+        dl.skills { display: grid; grid-template-columns: max-content 1fr; gap: 3px 14px; margin: 0; }
+        dl.skills dt { font-weight: 600; }
+        dl.skills dd { margin: 0; }
+        .employer { margin-top: 8px; }
+        .employer > .job-head { border-bottom: 1px solid var(--rule); padding-bottom: 2px; margin-bottom: 6px; break-after: avoid; }
+        .employer-name { font-weight: 700; font-size: 11pt; color: var(--accent); }
+        .job { margin: 0 0 7px 10px; break-inside: avoid; }
+        .job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+        .job-title { font-weight: 600; font-size: 10pt; }
+        .role { font-weight: 400; color: var(--muted); font-size: 9.5pt; }
+        .period { color: var(--muted); white-space: nowrap; font-size: 9.5pt; }
+        .job ul { margin: 3px 0 3px 18px; padding: 0; }
+        .job li { margin: 1px 0; }
+        .tech { color: var(--muted); font-size: 9.5pt; }
+        .tech strong { color: var(--ink); font-weight: 600; }
+        .earlier p, .edu p { margin: 2px 0; }
+        footer { margin-top: 16px; }
+        @media print {
+            body { padding: 0; max-width: none; }
+            a { color: inherit; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>{{ context['general']['name'] }}</h1>
+    {% if context['general']['title'] %}<div class="headline">{{ context['general']['title'] }}</div>{% endif %}
+    <div class="contacts">
+        {% if context['general']['location'] %}<span>{{ context['general']['location'] }}</span>{% endif %}
+        <span><a href="mailto:{{ context['general']['email'] }}">{{ context['general']['email'] }}</a></span>
+        {% for contact in context['contacts'] %}
+        <span><a href="{{ contact['href'] }}">{{ contact['text'] }}</a></span>
+        {% endfor %}
+    </div>
+</header>
+
+{% if context['general']['summary'] %}
+<section>
+    <h2>Summary</h2>
+    <p class="summary">{{ context['general']['summary'] }}</p>
+</section>
+{% endif %}
+
+<section>
+    <h2>Skills</h2>
+    <dl class="skills">
+        {% for group, items in context['skills'].items() %}
+        <dt>{{ group }}</dt>
+        <dd>{{ items | join(', ') }}</dd>
+        {% endfor %}
+    </dl>
+</section>
+
+<section>
+    <h2>Experience</h2>
+    {% for employer in context['employers'] %}
+    <div class="employer">
+        <div class="job-head">
+            <div class="employer-name">{{ employer['name'] }}{% if employer['position'] %} <span class="role">· {{ employer['position'] }}</span>{% endif %}</div>
+            <div class="period">{{ employer['period'] }}</div>
+        </div>
+        {% for project in employer['projects'] %}
+        <div class="job">
+            <div class="job-head">
+                <div class="job-title">{{ project['name'] }}{% if project['roles'] %} <span class="role">· {{ project['roles'] | capitalize }}</span>{% endif %}</div>
+                <div class="period">{{ project['period'] }}</div>
+            </div>
+            {% if project['bullets'] | length > 1 %}
+            <ul>
+                {% for bullet in project['bullets'] %}<li>{{ bullet }}</li>{% endfor %}
+            </ul>
+            {% else %}
+            <div>{{ project['bullets'] | join }}</div>
+            {% endif %}
+            {% if project['technologies'] %}
+            <div class="tech"><strong>Tech:</strong> {{ project['technologies'] | unique | join(' · ') }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</section>
+
+{% if context['earlier'] %}
+<section class="earlier">
+    <h2>Earlier experience</h2>
+    <p>{{ context['earlier']['from'] }}–{{ context['earlier']['to'] }}: {{ context['earlier']['count'] }} software development projects
+       ({{ context['earlier']['technologies'] | join(', ') }}) before moving into data engineering.</p>
+</section>
+{% endif %}
+
+{% if context['schools'] or context['certificates'] %}
+<section class="edu">
+    <h2>Education</h2>
+    {% for school in context['schools'] %}
+    <p><strong>{{ school['name'] }}</strong>, {{ school['started'][:4] }}–{{ school['finished'][:4] }}{% if school['thesis'] %} · Thesis: {{ school['thesis'] }}{% endif %}</p>
+    {% endfor %}
+    {% for course in context['certificates'] %}
+    <p>{{ course['name'] }}, {{ course['completed'][:4] }}</p>
+    {% endfor %}
+</section>
+{% endif %}
+
+</body>
+</html>

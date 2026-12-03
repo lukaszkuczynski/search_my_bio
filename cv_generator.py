@@ -3,6 +3,9 @@ import jinja2
 import os
 from wordcloud import WordCloud
 import argparse
+import re
+from collections import Counter
+from urllib.parse import unquote
 
 
 CLOUD_FILE_NAME="cloud.png"
@@ -60,6 +63,85 @@ def filter_projects_if_needed(projects, params):
     return filtered, irrelevant
 
 
+MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+
+def month_label(value):
+    """'2023-07' -> 'Jul 2023'"""
+    year, month = str(value).split('-')[:2]
+    return "%s %s" % (MONTHS[int(month) - 1], year)
+
+
+def period(project):
+    started = month_label(project['started'])
+    if project.get('finished'):
+        return "%s \u2013 %s" % (started, month_label(project['finished']))
+    if project.get('ongoing'):
+        return "%s \u2013 Present" % started
+    return started
+
+
+def bullets(description):
+    """split a description into sentences, so it can be printed as bullets"""
+    parts = re.split(r'(?<=[.;])\s+(?=[A-Z])', ' '.join(str(description).split()))
+    return [part.rstrip('.') for part in parts if part]
+
+
+def experience(projects):
+    """projects in reverse chronological order, with printable period and bullets"""
+    def end(p):
+        return '9999-12' if p.get('ongoing') else str(p.get('finished') or p['started'])
+    ordered = sorted(projects, key=lambda p: (end(p), str(p['started'])), reverse=True)
+    return [dict(p, period=period(p), bullets=bullets(p.get('description', ''))) for p in ordered]
+
+
+def employers(shown, everything, positions=None):
+    """shown projects grouped by employer (newest employer first); an employer's period spans all its projects"""
+    def end(p):
+        return '9999-12' if p.get('ongoing') else str(p.get('finished') or p['started'])
+    groups = {}
+    for project in experience(shown):
+        groups.setdefault(project.get('employer') or 'Other', []).append(project)
+    result = []
+    for name, projects in groups.items():
+        own = [p for p in everything if (p.get('employer') or 'Other') == name]
+        first = min(str(p['started']) for p in own)
+        last = max(end(p) for p in own)
+        result.append({
+            'name': name,
+            'position': (positions or {}).get(name),
+            'period': "%s \u2013 %s" % (month_label(first), 'Present' if last == '9999-12' else month_label(last)),
+            'last': last,
+            'projects': projects,
+        })
+    return sorted(result, key=lambda e: e['last'], reverse=True)
+
+
+def contacts(general):
+    result = []
+    for key, label in (('linkedin', 'LinkedIn'), ('github', 'GitHub'), ('blog', 'Blog')):
+        if general.get(key):
+            text = unquote(re.sub(r'^https?://(www\.)?', '', general[key])).rstrip('/')
+            result.append({'label': label, 'href': general[key], 'text': text})
+    return result
+
+
+def top_skills(projects, limit=14):
+    counter = Counter(tech for p in projects for tech in dict.fromkeys(p.get('technologies') or []))
+    return [name for name, _ in counter.most_common(limit)]
+
+
+def earlier_experience(projects):
+    if not projects:
+        return None
+    counter = Counter(tech for p in projects for tech in dict.fromkeys(p.get('technologies') or []))
+    years = [str(p['started'])[:4] for p in projects] + [str(p.get('finished') or p['started'])[:4] for p in projects]
+    return {
+        'from': min(years), 'to': max(years), 'count': len(projects),
+        'technologies': [name for name, _ in counter.most_common(6)],
+    }
+
+
 def generate(params):
     fname = args.file
     template_path = params.template
@@ -74,7 +156,7 @@ def generate(params):
         private, private_irrelevant = filter_projects_if_needed(private_original, params)
         # a certificate is printed unless it is marked with `active: false`
         active_certs = [cert for cert in doc['Education'].get('certificates') or [] if cert.get('active', True)]
-        sorted_certs = sorted(active_certs, key=lambda a:a['completed'], reverse=True)
+        sorted_certs = sorted(active_certs, key=lambda a: str(a.get('issued') or a.get('completed')), reverse=True)
         # commercial_projects_hidden = len(commercial_original) - len(commercial)
         # private_projects_hidden = len(private_original) - len(private)
         cloud(doc, os.path.join(EXPORTS_DIR, CLOUD_FILE_NAME))
@@ -83,6 +165,12 @@ def generate(params):
             'private_projects': private,
             'certificates': sorted_certs,
             'general': doc['General'],
+            'experience': experience(commercial),
+            'employers': employers(commercial, commercial_original, doc['General'].get('positions')),
+            'contacts': contacts(doc['General']),
+            'skills': doc['General'].get('skills') or {'Technologies': top_skills(commercial)},
+            'earlier': earlier_experience(commercial_irrelevant),
+            'schools': [dict(school, name=name) for name, school in (doc['Education'].get('schools') or {}).items()],
             'project_url': GITHUB_URL,
             'skill_cloud_url': CLOUD_FILE_NAME,
             'commercial_projects_irrelevant': commercial_irrelevant,

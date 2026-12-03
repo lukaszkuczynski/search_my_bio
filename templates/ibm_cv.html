@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ context['general']['name'] }} – CV</title>
+    <style>
+        /* One-page landscape CV: sidebar (photo, name, education, certificates), summary + skills boxes, experience in two columns */
+        @page { size: A4 landscape; margin: 0; }
+        :root { --blue: #1f8cff; --grey: #e4e4e4; --ink: #111; --muted: #444; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+            font-size: 7.26pt; line-height: 1.28; color: var(--ink); margin: 0;
+        }
+        .page {
+            width: 297mm; height: 210mm; overflow: hidden; padding: 6mm 7mm;
+            display: grid; grid-template-columns: 68.2mm 1fr; gap: 0 5mm;
+        }
+        a { color: inherit; text-decoration: none; }
+        h2 { font-size: 12.1pt; color: var(--blue); margin: 0 0 3px; font-weight: 700; }
+
+        .side .photo { width: 52.8mm; height: 52.8mm; object-fit: cover; display: block; margin-bottom: 4mm; }
+        .side h1 { font-size: 20.9pt; font-weight: 300; color: var(--blue); margin: 0; line-height: 1.1; }
+        .side .headline { font-size: 11.55pt; font-weight: 700; margin: 2mm 0 4mm; line-height: 1.2; }
+        .side .contacts { color: var(--muted); font-size: 6.82pt; margin-bottom: 4mm; }
+        .side .contacts div { margin: 1px 0; }
+        .side section { margin-bottom: 4mm; }
+        .side p { margin: 0 0 2px; color: var(--muted); font-size: 7.7pt; }
+        .side p strong, .side .cert strong { color: var(--ink); }
+        .side .cert { margin: 0 0 2px; color: var(--muted); font-size: 7.04pt; }
+
+        .main { display: flex; flex-direction: column; min-width: 0; }
+        .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 3mm; }
+        .summary { background: var(--blue); color: #fff; padding: 4mm 5mm; font-size: 8.14pt; line-height: 1.4; }
+        .skills { background: var(--grey); padding: 3mm 5mm; }
+        .skills ul { margin: 0; padding-left: 12px; font-size: 7.92pt; }
+        .skills li { margin: 1px 0; }
+
+        .experience { columns: 2; column-gap: 5mm; }
+        .employer { break-inside: avoid; margin-bottom: 3.5mm; }
+        .employer h3 { font-size: 7.7pt; margin: 0; font-weight: 700; }
+        .employer .role { font-weight: 700; }
+        .employer ul { margin: 1px 0; padding-left: 8px; }
+        .employer li { margin: 0; }
+        .project { margin: 1px 0; }
+        .tech strong { font-weight: 700; }
+        @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <aside class="side">
+        {% if context['general']['photo'] %}<img class="photo" src="{{ context['general']['photo'] }}" alt="">{% endif %}
+        <h1>{{ context['general']['name'] }}</h1>
+        {% if context['general']['title'] %}<div class="headline">{{ context['general']['title'] }}</div>{% endif %}
+        <div class="contacts">
+            <div>{{ context['general']['email'] }}</div>
+            {% for contact in context['contacts'] %}<div>{{ contact['text'] }}</div>{% endfor %}
+        </div>
+
+        {% if context['schools'] %}
+        <section>
+            <h2>Education</h2>
+            {% for school in context['schools'] %}
+            <p>{{ school['started'][:4] }} - {{ school['finished'][:4] }} - <strong>{{ school['name'] }}</strong>{% if school['thesis'] %} – {{ school['thesis'] }}{% endif %}</p>
+            {% endfor %}
+        </section>
+        {% endif %}
+
+        {% if context['certificates'] %}
+        <section>
+            <h2>Certificates</h2>
+            {% for platform, certs in context['certificates'] | groupby('tool') %}
+            <div class="cert"><strong>{{ platform }}:</strong> {{ certs | map(attribute='name') | join(', ') }}</div>
+            {% endfor %}
+        </section>
+        {% endif %}
+    </aside>
+
+    <main class="main">
+        <div class="boxes">
+            <div class="summary">{{ context['general']['summary'] }}</div>
+            <div class="skills">
+                <h2>Skills and Qualifications</h2>
+                <ul>
+                    {% for group, items in context['skills'].items() %}
+                    <li><strong>{{ group }}:</strong> {{ items | join(', ') }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <div class="experience">
+            {% for employer in context['employers'] %}
+            {% for project in employer['projects'] %}
+            <div class="employer">
+                <h3>{{ employer['name'] }} | {{ project['period'] }}</h3>
+                {% if project['roles'] or employer['position'] %}<div class="role">{{ project['roles'] | capitalize if project['roles'] else employer['position'] }}</div>{% endif %}
+                <div class="project"><strong>Project:</strong> {{ project['name'] }}</div>
+                <ul>
+                    {% for bullet in project['bullets'] %}<li>{{ bullet }}</li>{% endfor %}
+                </ul>
+                {% if project['technologies'] %}
+                <div class="tech"><strong>Technologies:</strong> {{ project['technologies'] | unique | join(', ') }}</div>
+                {% endif %}
+            </div>
+            {% endfor %}
+            {% endfor %}
+        </div>
+    </main>
+
+</div>
+<script>
+/* shrink the experience text in small steps until everything fits on the one A4 page */
+(function () {
+    var page = document.querySelector('.page'), exp = document.querySelector('.experience');
+    var size = parseFloat(getComputedStyle(exp).fontSize) * 0.75;   // px -> pt
+    function overflows() {
+        var limit = page.getBoundingClientRect().bottom - 6 * 96 / 25.4;   // minus bottom padding
+        return exp.getBoundingClientRect().bottom > limit;
+    }
+    while (overflows() && size > 4.5) { size -= 0.1; exp.style.fontSize = size + 'pt'; }
+})();
+</script>
+</body>
+</html>
