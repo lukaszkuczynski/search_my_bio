@@ -49,11 +49,11 @@
     <ul>
         {% for course in context['certificates'] %}
         <li>
-            {{ course['name'] }} completed at {{ course['completed'] }}
+            {{ course['name'] }}{% if course['date'] %} completed at {{ course['date'] }}{% endif %}
         </li>
         {% endfor %}
     </ul>
-    <!--<div class="printable-cv">-->
+    {#<!--<div class="printable-cv">-->
         <!--{% for key in context['schools'] %}-->
         <!--<div class="card" >-->
             <!--<div class="card-block">-->
@@ -63,7 +63,7 @@
             <!--</div>-->
         <!--</div>-->
         <!--{% endfor %}-->
-    <!--</div>-->
+    <!--</div>-->#}
 	</div>
 	{% endif %}
 

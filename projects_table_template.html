@@ -27,21 +27,21 @@
     <table>
         <thead>
         <tr>
+            <th aria-sort="descending"><button type="button">Started</button></th>
+            <th><button type="button">Finished</button></th>
             <th><button type="button">Name</button></th>
             <th><button type="button">Employer</button></th>
             <th><button type="button">Description</button></th>
-            <th aria-sort="descending"><button type="button">Started</button></th>
-            <th><button type="button">Finished</button></th>
         </tr>
         </thead>
         <tbody>
         {% for project in projects %}
         <tr>
+            <td class="date">{{ project['started'] }}</td>
+            <td class="date">{{ project['finished'] }}</td>
             <td>{{ project['name'] }}</td>
             <td>{{ project['employer'] }}</td>
             <td>{{ project['description'] }}</td>
-            <td class="date">{{ project['started'] }}</td>
-            <td class="date">{{ project['finished'] }}</td>
         </tr>
         {% endfor %}
         </tbody>

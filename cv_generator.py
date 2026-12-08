@@ -155,8 +155,12 @@ def generate(params):
         private_original = doc['Projects'].get('Private') or []
         private, private_irrelevant = filter_projects_if_needed(private_original, params)
         # a certificate is printed unless it is marked with `active: false`
-        active_certs = [cert for cert in doc['Education'].get('certificates') or [] if cert.get('active', True)]
-        sorted_certs = sorted(active_certs, key=lambda a: str(a.get('issued') or a.get('completed')), reverse=True)
+        active_certs = [
+            dict(cert, date=str(cert.get('issued') or cert.get('completed') or ''))
+            for cert in doc['Education'].get('certificates') or []
+            if cert.get('active', True)
+        ]
+        sorted_certs = sorted(active_certs, key=lambda cert: cert['date'], reverse=True)
         # commercial_projects_hidden = len(commercial_original) - len(commercial)
         # private_projects_hidden = len(private_original) - len(private)
         cloud(doc, os.path.join(EXPORTS_DIR, CLOUD_FILE_NAME))

@@ -125,7 +125,7 @@
     <p><strong>{{ school['name'] }}</strong>, {{ school['started'][:4] }}–{{ school['finished'][:4] }}{% if school['thesis'] %} · Thesis: {{ school['thesis'] }}{% endif %}</p>
     {% endfor %}
     {% for course in context['certificates'] %}
-    <p>{{ course['name'] }}, {{ course['completed'][:4] }}</p>
+    <p>{{ course['name'] }}{% if course['date'] %}, {{ course['date'][:4] }}{% endif %}</p>
     {% endfor %}
 </section>
 {% endif %}
