@@ -5,6 +5,7 @@ from wordcloud import WordCloud
 import argparse
 import re
 from collections import Counter
+from datetime import date
 from urllib.parse import unquote
 
 
@@ -33,29 +34,73 @@ def cloud(doc, path):
     wc.to_file(path)
 
 
-def filter_projects_if_needed(projects, params):
+def load_profile(params):
     # without an explicit profile a missing or empty profiles file means no filtering
     if not params.profile and not os.path.exists(params.profilefile):
-        return projects, []
+        return {}
     with open(params.profilefile, encoding='utf8') as f:
         doc = yaml.load(f, Loader=yaml.FullLoader) or {}
     if not params.profile and not doc:
-        return projects, []
+        return {}
     # default to the first profile defined in the file
     profile_name = params.profile or next(iter(doc))
     if not profile_name in doc:
         raise Exception("Profile '%s' is not available in a profiles definition file." % profile_name)
+    return doc[profile_name] or {}
+
+
+def enabled_sections(profile):
+    """sections which can be switched off in a profile; all are enabled by default"""
+    sections = {'skills': True, 'experience': True}
+    chosen = profile.get('sections') or {}
+    unknown = set(chosen) - set(sections)
+    if unknown:
+        raise Exception("Unknown section %s, available: %s" % (', '.join(sorted(unknown)), ', '.join(sections)))
+    sections.update(chosen)
+    return sections
+
+
+def is_named_list(value):
+    return isinstance(value, list) and all(isinstance(item, dict) and 'name' in item for item in value)
+
+
+def apply_overrides(original, overrides, path='overrides'):
+    """
+    Return a copy of `original` with the keys mentioned in `overrides` replaced.
+    Mappings are merged key by key, and lists of named items (projects, certificates) are addressed by name.
+    Any other value replaces the original one; an empty value removes it from the CV.
+    """
+    if is_named_list(original) and isinstance(overrides, dict):
+        unknown = set(overrides) - set(item['name'] for item in original)
+        if unknown:
+            raise Exception("%s: no item named %s" % (path, ', '.join("'%s'" % name for name in sorted(unknown))))
+        return [
+            apply_overrides(item, overrides.get(item['name']) or {}, "%s.%s" % (path, item['name']))
+            for item in original
+        ]
+    if isinstance(original, dict) and isinstance(overrides, dict):
+        result = dict(original)
+        for key, value in overrides.items():
+            if value is None:
+                result.pop(key, None)
+            else:
+                result[key] = apply_overrides(original.get(key), value, "%s.%s" % (path, key))
+        return result
+    return overrides
+
+
+def filter_projects_if_needed(projects, profile):
     all_project_names = set(project['name'] for project in projects)
     filtered = projects
-    if 'active' in doc[profile_name]:
+    if 'active' in profile:
         # projects are printed in the order of the active list
-        active_order = {name: position for position, name in enumerate(doc[profile_name]['active'])}
+        active_order = {name: position for position, name in enumerate(profile['active'])}
         filtered = sorted(
             (project for project in projects if project['name'] in active_order),
             key=lambda project: active_order[project['name']],
         )
-    if 'inactive' in doc[profile_name]:
-        inactive_projects_names = set(doc[profile_name]['inactive'])
+    if 'inactive' in profile:
+        inactive_projects_names = set(profile['inactive'])
         filtered = [project for project in projects if project['name'] not in inactive_projects_names]
     filtered_names = set(project['name'] for project in filtered)
     irrelevant_names = all_project_names - filtered_names
@@ -117,6 +162,59 @@ def employers(shown, everything, positions=None):
     return sorted(result, key=lambda e: e['last'], reverse=True)
 
 
+def is_expired(cert):
+    """a certificate is valid until the end of its `expired` month"""
+    return bool(cert.get('expired')) and str(cert['expired'])[:7] < date.today().strftime('%Y-%m')
+
+
+def experience_chart(records, today=None):
+    """
+    Timeline bars for the `Experience` records on a shared axis of years:
+    languages first, the longest experience first.
+    """
+    if not records:
+        return None
+    today = today or date.today()
+
+    def months(value):
+        year, month = (str(value).split('-') + ['1'])[:2]
+        return int(year) * 12 + int(month) - 1
+
+    # the axis starts in January of the first year and ends after the current year
+    first_year = min(int(str(record['started'])[:4]) for record in records.values())
+    axis_start = first_year * 12
+    axis_length = (today.year + 1) * 12 - axis_start
+
+    def position(month_count):
+        return round(100 * month_count / axis_length, 2)
+
+    groups = {'Languages': [], 'Technologies': []}
+    for name, record in records.items():
+        finished = record.get('finished')
+        started = months(record['started'])
+        duration = max((months(finished) if finished else months(today)) - started, 0)
+        title = 'Languages' if record.get('type') == 'language' else 'Technologies'
+        groups[title].append({
+            'name': name,
+            'months': duration,
+            'years': '<1 yr' if duration < 12 else '%d yr%s' % (duration // 12, 's' if duration >= 24 else ''),
+            'period': "%s \u2013 %s" % (str(record['started'])[:4], str(finished)[:4] if finished else 'now'),
+            'left': position(started - axis_start),
+            'width': position(duration),
+        })
+    for items in groups.values():
+        items.sort(key=lambda item: item['months'], reverse=True)
+    # at most 5 labels, so they also fit in a narrow column
+    step = -(-(today.year + 1 - first_year) // 5)
+    return {
+        'groups': [{'title': title, 'items': items} for title, items in groups.items() if items],
+        'ticks': [
+            {'year': year, 'left': position((year - first_year) * 12)}
+            for year in range(first_year, today.year + 1, step)
+        ],
+    }
+
+
 def contacts(general):
     result = []
     for key, label in (('linkedin', 'LinkedIn'), ('github', 'GitHub'), ('blog', 'Blog')):
@@ -150,15 +248,18 @@ def generate(params):
     fname_out = os.path.join(EXPORTS_DIR, os.path.basename(template_path))
     with open(fname, encoding='utf8') as f:
         doc = yaml.load(f, Loader=yaml.FullLoader)
+        profile = load_profile(params)
+        doc = apply_overrides(doc, profile.get('overrides') or {})
+        sections = enabled_sections(profile)
         commercial_original = doc['Projects']['Commercial']
-        commercial, commercial_irrelevant = filter_projects_if_needed(commercial_original, params)
+        commercial, commercial_irrelevant = filter_projects_if_needed(commercial_original, profile)
         private_original = doc['Projects'].get('Private') or []
-        private, private_irrelevant = filter_projects_if_needed(private_original, params)
-        # a certificate is printed unless it is marked with `active: false`
+        private, private_irrelevant = filter_projects_if_needed(private_original, profile)
+        # a certificate is printed unless it is marked with `active: false` or it has expired
         active_certs = [
             dict(cert, date=str(cert.get('issued') or cert.get('completed') or ''))
             for cert in doc['Education'].get('certificates') or []
-            if cert.get('active', True)
+            if cert.get('active', True) and (params.show_expired or not is_expired(cert))
         ]
         sorted_certs = sorted(active_certs, key=lambda cert: cert['date'], reverse=True)
         # commercial_projects_hidden = len(commercial_original) - len(commercial)
@@ -170,9 +271,10 @@ def generate(params):
             'certificates': sorted_certs,
             'general': doc['General'],
             'experience': experience(commercial),
+            'experience_chart': experience_chart(doc.get('Experience') or {}) if sections['experience'] else None,
             'employers': employers(commercial, commercial_original, doc['General'].get('positions')),
             'contacts': contacts(doc['General']),
-            'skills': doc['General'].get('skills') or {'Technologies': top_skills(commercial)},
+            'skills': (doc['General'].get('skills') or {'Technologies': top_skills(commercial)}) if sections['skills'] else {},
             'earlier': earlier_experience(commercial_irrelevant),
             'schools': [dict(school, name=name) for name, school in (doc['Education'].get('schools') or {}).items()],
             'project_url': GITHUB_URL,
@@ -193,5 +295,6 @@ if __name__ == '__main__':
     parser.add_argument("-f", "--file", help="YAML path containing your projects", default='life_tasks.yml')
     parser.add_argument("-pf", "--profilefile", help="Profile YAML path with profiles", default='profiles.yml')
     parser.add_argument("-t", "--template", help="HTML template path; the CV is written to %s/<template file name>" % EXPORTS_DIR, default=DEFAULT_TEMPLATE)
+    parser.add_argument("--show-expired", action="store_true", help="print expired certificates too")
     args = parser.parse_args()
     generate(args)

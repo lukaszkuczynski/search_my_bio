@@ -70,6 +70,7 @@
 </section>
 {% endif %}
 
+{% if context['skills'] %}
 <section>
     <h2>Skills</h2>
     <dl class="skills">
@@ -79,9 +80,17 @@
         {% endfor %}
     </dl>
 </section>
+{% endif %}
+
+{% if context['experience_chart'] %}
+<section>
+    <h2>Experience in years</h2>
+    {% include '_experience_chart.html' %}
+</section>
+{% endif %}
 
 <section>
-    <h2>Experience</h2>
+    <h2>Projects</h2>
     {% for employer in context['employers'] %}
     <div class="employer">
         <div class="job-head">

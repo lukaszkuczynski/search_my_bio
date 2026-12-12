@@ -67,6 +67,13 @@
 	</div>
 	{% endif %}
 
+	{% if context['experience_chart'] %}
+	<div class="block">
+    <h2 class="display-4">Experience in years</h2>
+    {% include '_experience_chart.html' %}
+	</div>
+	{% endif %}
+
 	<div class="block">
     <h2 class="display-4">Commercial projects</h2>
 	

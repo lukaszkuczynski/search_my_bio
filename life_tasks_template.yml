@@ -70,3 +70,12 @@ Projects:
     - name : nothing
     - name : My Home Project
       url: http://google.pl
+
+# `finished` left out means still gaining experience; `type: language` is listed under Languages
+Experience:
+  Java:
+    type: language
+    started: 2014-03
+    finished: 2017-03
+  Spring:
+    started: 2014-03

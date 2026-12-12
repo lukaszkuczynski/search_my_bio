@@ -33,6 +33,7 @@
         .main { display: flex; flex-direction: column; min-width: 0; }
         .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 3mm; }
         .summary { background: var(--blue); color: #fff; padding: 4mm 5mm; font-size: 8.14pt; line-height: 1.4; }
+        .summary:only-child { grid-column: 1 / -1; }
         .skills { background: var(--grey); padding: 3mm 5mm; }
         .skills ul { margin: 0; padding-left: 12px; font-size: 7.92pt; }
         .skills li { margin: 1px 0; }
@@ -77,11 +78,19 @@
             {% endfor %}
         </section>
         {% endif %}
+
+        {% if context['experience_chart'] %}
+        <section>
+            <h2>Experience in years</h2>
+            {% include '_experience_chart.html' %}
+        </section>
+        {% endif %}
     </aside>
 
     <main class="main">
         <div class="boxes">
             <div class="summary">{{ context['general']['summary'] }}</div>
+            {% if context['skills'] %}
             <div class="skills">
                 <h2>Skills and Qualifications</h2>
                 <ul>
@@ -90,6 +99,7 @@
                     {% endfor %}
                 </ul>
             </div>
+            {% endif %}
         </div>
 
         <div class="experience">
