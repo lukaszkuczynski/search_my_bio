@@ -9,7 +9,7 @@ Create the CV offline by running
 ```bash
 python cv_generator.py
 ```
-Templates live in `templates/` (choose one with `-t`, default `templates/full_cv_template.html`). The CV is written to `exports/`, named after the template, together with the skill cloud image.
+Templates live in `templates/` (choose one with `-t`, default `templates/full_cv_template.html`). The CV is written to `exports/cv_<profile name>.html`, together with the skill cloud image (without a profiles file it is named after the template). Generating the same profile with another template overwrites it.
 First you have to have your file defined.  Please create 
 `life_tasks.yml` file.  You can use the template here
 
@@ -31,11 +31,11 @@ The exemplary profiles definition file is included in the repo.
 Choose a profile with `-p <name>`. Without it, the first profile in the file is used. If there is no profiles file, all projects are included.
 
 ## Sections
-The skills list and the experience chart are printed by default. A profile can switch each of them off:
+The experience chart is printed by default, the skills list is not. A profile can change each of them:
 ```yaml
 platform:
   sections:
-    skills: false
+    skills: true
     experience: false   # the timeline chart; projects are still printed
 ```
 

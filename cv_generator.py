@@ -35,23 +35,24 @@ def cloud(doc, path):
 
 
 def load_profile(params):
+    """return the name and the definition of the chosen profile; the name is None without a profile"""
     # without an explicit profile a missing or empty profiles file means no filtering
     if not params.profile and not os.path.exists(params.profilefile):
-        return {}
+        return None, {}
     with open(params.profilefile, encoding='utf8') as f:
         doc = yaml.load(f, Loader=yaml.FullLoader) or {}
     if not params.profile and not doc:
-        return {}
+        return None, {}
     # default to the first profile defined in the file
     profile_name = params.profile or next(iter(doc))
     if not profile_name in doc:
         raise Exception("Profile '%s' is not available in a profiles definition file." % profile_name)
-    return doc[profile_name] or {}
+    return profile_name, doc[profile_name] or {}
 
 
 def enabled_sections(profile):
-    """sections which can be switched off in a profile; all are enabled by default"""
-    sections = {'skills': True, 'experience': True}
+    """sections which a profile can switch on or off; by default only the experience chart is printed"""
+    sections = {'skills': False, 'experience': True}
     chosen = profile.get('sections') or {}
     unknown = set(chosen) - set(sections)
     if unknown:
@@ -243,12 +244,13 @@ def earlier_experience(projects):
 def generate(params):
     fname = args.file
     template_path = params.template
-    # the output is named after the template, e.g. templates/full_cv_template.html -> exports/full_cv_template.html
     os.makedirs(EXPORTS_DIR, exist_ok=True)
-    fname_out = os.path.join(EXPORTS_DIR, os.path.basename(template_path))
     with open(fname, encoding='utf8') as f:
         doc = yaml.load(f, Loader=yaml.FullLoader)
-        profile = load_profile(params)
+        profile_name, profile = load_profile(params)
+        # the output is named after the profile; without one, after the template
+        out_name = "cv_%s.html" % profile_name if profile_name else os.path.basename(template_path)
+        fname_out = os.path.join(EXPORTS_DIR, out_name)
         doc = apply_overrides(doc, profile.get('overrides') or {})
         sections = enabled_sections(profile)
         commercial_original = doc['Projects']['Commercial']
@@ -285,6 +287,7 @@ def generate(params):
         out = jinja_render(template_path, context)
         with open(fname_out, 'wb') as fout:
             fout.write(out.encode('utf-8'))
+        print("CV written to %s" % fname_out)
 
 
 # def arguments():
@@ -294,7 +297,7 @@ if __name__ == '__main__':
     parser.add_argument("-p", "--profile", help="profile, which will filter projects according to the application needs (default: first one in the profiles file)")
     parser.add_argument("-f", "--file", help="YAML path containing your projects", default='life_tasks.yml')
     parser.add_argument("-pf", "--profilefile", help="Profile YAML path with profiles", default='profiles.yml')
-    parser.add_argument("-t", "--template", help="HTML template path; the CV is written to %s/<template file name>" % EXPORTS_DIR, default=DEFAULT_TEMPLATE)
+    parser.add_argument("-t", "--template", help="HTML template path; the CV is written to %s/cv_<profile>.html" % EXPORTS_DIR, default=DEFAULT_TEMPLATE)
     parser.add_argument("--show-expired", action="store_true", help="print expired certificates too")
     args = parser.parse_args()
     generate(args)

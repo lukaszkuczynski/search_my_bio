@@ -1,12 +1,15 @@
+{# languages and technologies are separated by a line, without captions #}
 {# timeline bars are plain blocks in a table, so they also work in wkhtmltopdf #}
 <style>
     .xp-chart { width: 100%; border-collapse: collapse; }
-    .xp-chart th { text-align: left; padding: 3px 0 1px; }
-    .xp-chart td { padding: 0 6px 0 0; white-space: nowrap; vertical-align: middle; }
+    .xp-chart td.xp-divider { height: 7px; background: linear-gradient(#ddd, #ddd) center / 100% 1px no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .xp-chart td { padding: 0 6px 0 0; white-space: nowrap; vertical-align: middle; line-height: 1.1; }
     .xp-chart td.xp-track { width: 100%; padding: 0; }
-    .xp-plot { position: relative; height: 1.3em; }
+    .xp-plot { position: relative; height: 1.1em; }
     .xp-grid { position: absolute; top: 0; bottom: 0; border-left: 1px solid #ddd; }
-    .xp-bar { position: absolute; top: 0.25em; height: 0.8em; background: #1f6fd0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    /* dots lead the eye from the left axis to the bar, at the bar's middle */
+    .xp-leader { position: absolute; left: 0; top: 0.55em; border-top: 1px dotted #aaa; }
+    .xp-bar { position: absolute; top: 0.35em; height: 0.4em; background: #1f6fd0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .xp-chart td.xp-years { font-weight: 600; text-align: right; padding: 0 0 0 8px; }
     .xp-axis { position: relative; height: 1.6em; border-top: 1px solid #888; }
     .xp-tick { position: absolute; top: 0.15em; width: 4em; margin-left: -2em; text-align: center; }
@@ -14,13 +17,14 @@
 {% set chart = context['experience_chart'] %}
 <table class="xp-chart">
     {% for group in chart['groups'] %}
-    <tr><th colspan="3">{{ group['title'] }}</th></tr>
+    {% if not loop.first %}<tr><td colspan="3" class="xp-divider"></td></tr>{% endif %}
     {% for item in group['items'] %}
     <tr title="{{ item['period'] }}">
         <td>{{ item['name'] }}</td>
         <td class="xp-track">
             <div class="xp-plot">
                 {% for tick in chart['ticks'] %}<div class="xp-grid" style="left: {{ tick['left'] }}%"></div>{% endfor %}
+                <div class="xp-leader" style="width: {{ item['left'] }}%"></div>
                 <div class="xp-bar" style="left: {{ item['left'] }}%; width: {{ item['width'] }}%"></div>
             </div>
         </td>
